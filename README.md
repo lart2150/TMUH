@@ -1,0 +1,95 @@
+# tmg — TiVo Mini TE3 → TE4 upgrade helper
+
+> **Not affiliated with TiVo or Xperi.** tmg is an independent, unofficial tool. It is not made, endorsed or
+> supported by TiVo Inc., Xperi Inc. or any of their affiliates. "TiVo" and "TiVo Mini" are trademarks of their
+> respective owners, used here only to describe the devices the tool works with. Use it at your own risk.
+
+A TE3 Mini (software 20.x) that tries TiVo's official "Experience 4 Upgrade App" shows the **blue dog**
+("Please check your internet connection"). The app is still online, but the Mini's built-in browser
+(Opera 12.51, 2012 certificate store) doesn't trust www.tivo.com's current certificate (Sectigo R46 root),
+so it never loads.
+
+tmg runs a small web server on your PC. The server fetches TiVo's real upgrade app over HTTPS and hands it to the
+Mini over plain HTTP. tmg then tells the Mini to open it. The upgrade itself is TiVo's own flow: the app's
+"Upgrade" button asks TiVo's servers to move the Mini to the TE4 software map, and the Mini then makes a service call.
+
+## Use
+
+Needs Java 11 or newer (`java -version`).
+
+```
+java -jar tmg.jar
+```
+
+1. **TiVo Mini**: tmg lists the Minis it finds, with their software version and `[TE3]`/`[TE4]`.
+   TE4 boxes answer mDNS right away. TE3 Minis announce themselves about once a minute, so give it up to a minute.
+   If yours doesn't appear, use **Add by IP…** (the IP is on the Mini under Settings › Network).
+2. **Media Access Key**: the MAK of the TiVo account the Mini belongs to. Any DVR on that account shows it under
+   Settings › Account & System Info › Media Access Key.
+3. **This PC's address** / port: picked automatically (the PC address that can reach the Mini). Port 8099 by default.
+4. **Check Mini** (optional) logs in with the MAK and shows the Mini's exact software version.
+   **Open upgrade app on Mini** starts the web server, presses the TiVo button, and opens the app on the TV.
+
+On the TV: **Upgrade** → confirm the remote check → **thumbs-up ×3 + Select**. Keep tmg open until the Mini
+has left the upgrade app. You can watch the Mini's requests in the log.
+
+## Debug log
+
+**Debug log** is on by default (untick it to turn it off). The log then also shows:
+
+- `[page] …`: the app's own console output, JavaScript errors, the remote keys it receives, and the upgrade call
+  (`softwareMapChangeRequest(true) called` / `… result: success` or `ERROR …`). It comes from a small script the
+  proxy adds to the app page.
+- `[debug] …`: the Mini browser's built-in debugger (Opera Dragonfly), which connects back to the PC on TCP 7001.
+  Every request the browser makes, to any server, plus the browser's own error console. Allow Java inbound on TCP 7001 too.
+
+## Troubleshooting
+
+- **Getting out of the app**: the remote's TiVo / My Shows keys don't close the Mini's browser, and neither does
+  launching the app again. Press **Close app on Mini**: it sends the Mini to a native screen (the DVR connection screen),
+  which closes the browser. Back (or Left) on the app's first screen also exits, by the app's own design. If all of that fails, unplug
+  the Mini and plug it back in.
+
+- **MAK refused**: make sure it's the MAK for the account the Mini is on. A Mini that sat unplugged for a long
+  time (years) has expired keys. Let it connect to the TiVo service once (it reboots afterwards), then try again.
+- **Navigate succeeds but nothing appears in the log from the Mini**: Windows Firewall is blocking inbound TCP 8099.
+  Allow Java on private networks when Windows asks, or pick another port.
+- **The Mini opened the browser but shows the blue dog**: the URL wasn't the local one. Go home and press the
+  button again. A browser that's already open ignores new launches: press My Shows / TiVo to close it first.
+- **"Watch Video"**: TiVo has removed the tutorial video (404 on tivo.com), so it won't play. It isn't needed.
+- **"Upgrade Error" after the thumbs-up**: on one tested Mini, the app showed an error even though TiVo's server had
+  already accepted the change. Do a service call (Settings › Network › Connect to the TiVo service now) and see
+  whether the update is offered.
+
+## How it works
+
+| Step | Detail |
+|---|---|
+| Discovery | mDNS `_tivo-mindrpc._tcp` / `_tivo-device._tcp` (TXT: `TSN`, `swversion`, `platform`) + TiVoConnect UDP beacons on port 2190 (`identity`, `swversion`, `machine`). Mini TSNs start with A90/A92/A93. 20.x = TE3, 21.x = TE4. |
+| Login | Mind RPC (`MRPC/2`) over the websocket on TCP 1502, `bodyAuthenticate` with `makCredential`, then `bodyConfigSearch` for TSN and version. |
+| Proxy | `/hydra/…` and `/tivo-assets/…` → `https://www.tivo.com/…`; `/__ext/<host>/…` → `https://<host>/…` (jQuery from ajax.googleapis.com). Absolute https URLs in HTML/JS/CSS/.res files are rewritten to those paths. Only `*.tivo.com`, `*.googleapis.com` and `*.gstatic.com` are fetched. |
+| Launch | `keyEventSend {event:"tivo"}`, then `uiNavigate x-tivo:web:http://<pc>:8099/hydra/upgrade/retail/index.html?reason=auto&clientUiType=encore&hostUiType=hydra&hostName=…&tivo_browser_args=--allow-softwaremap-request`. The `tivo_browser_args` flag is required: it keeps the browser open on a LAN page and turns on `softwareMapChangeRequest` in the page's `tivo` API. |
+
+Never add `force=true` to the URL: it makes the app skip the confirmation screens.
+
+## Build
+
+```
+build.cmd        (Windows)
+sh build.sh      (macOS / Linux / Git Bash)
+```
+
+Plain JDK only (javac + jar), no dependencies. Output: `tmg.jar`.
+
+## License
+
+Copyright (C) 2026 the tmg contributors.
+
+This program is free software: you can redistribute it and/or modify it under the terms of the
+GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version. It is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+See [LICENSE](LICENSE) for the full text.
+
+tmg doesn't contain or redistribute any TiVo software or web content. The upgrade app is fetched from
+tivo.com at run time and passed through to your own Mini.
