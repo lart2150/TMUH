@@ -58,6 +58,7 @@ public final class Main {
     private final JTextArea logArea = new JTextArea(16, 90);
     private final JButton checkBtn = new JButton("Check Mini");
     private final JButton launchBtn = new JButton("Open upgrade app on Mini");
+    private final JButton downgradeBtn = new JButton("Downgrade to TE3 (experimental)");
     private final JButton stopBtn = new JButton("Stop server");
     private final JButton closeBtn = new JButton("Close app on Mini");
 
@@ -142,6 +143,7 @@ public final class Main {
         btns.add(new JLabel("   "));
         launchBtn.setFont(launchBtn.getFont().deriveFont(Font.BOLD));
         btns.add(launchBtn);
+        btns.add(downgradeBtn);
         btns.add(new JLabel("   "));
         closeBtn.setToolTipText("Leaves the upgrade app without upgrading (sends the Mini to its DVR connection screen)");
         btns.add(closeBtn);
@@ -178,6 +180,7 @@ public final class Main {
         addIp.addActionListener(e -> addByIp());
         checkBtn.addActionListener(e -> { Form f = readForm(); runAsync(() -> check(f, false)); });
         launchBtn.addActionListener(e -> { Form f = readForm(); runAsync(() -> check(f, true)); });
+        downgradeBtn.addActionListener(e -> { Form f = readForm(); f.downgrade = true; runAsync(() -> check(f, true)); });
         stopBtn.addActionListener(e -> { proxy.stop(); dragonfly.stop(); });
         closeBtn.addActionListener(e -> { Form f = readForm(); runAsync(() -> closeApp(f)); });
 
@@ -281,12 +284,13 @@ public final class Main {
     private void runAsync(Runnable r) {
         checkBtn.setEnabled(false);
         launchBtn.setEnabled(false);
+        downgradeBtn.setEnabled(false);
         closeBtn.setEnabled(false);
         Thread t = new Thread(() -> {
             try {
                 r.run();
             } finally {
-                SwingUtilities.invokeLater(() -> { checkBtn.setEnabled(true); launchBtn.setEnabled(true); closeBtn.setEnabled(true); });
+                SwingUtilities.invokeLater(() -> { checkBtn.setEnabled(true); launchBtn.setEnabled(true); downgradeBtn.setEnabled(true); closeBtn.setEnabled(true); });
             }
         }, "action");
         t.setDaemon(true);
@@ -298,7 +302,7 @@ public final class Main {
         Discovery.Device device;
         String ip, tsn, name, mak, localIp, hostName;
         int port;
-        boolean pressTivo, debug;
+        boolean pressTivo, debug, downgrade;
     }
 
     private Form readForm() {
@@ -379,7 +383,30 @@ public final class Main {
                         : "Ready: press \"Open upgrade app on Mini\".");
                 return;
             }
-            if ("TE4".equals(Discovery.generation(sw))) {
+            if (f.downgrade) {
+                if (!Discovery.isMiniTsn(bodyId)) {   // on a DVR a downgrade deletes all recordings
+                    warn(bodyId + " isn't a Mini (A90/A92/A93). Downgrade is only offered for Minis.");
+                    return;
+                }
+                if (!"TE4".equals(Discovery.generation(sw))) {
+                    warn("This Mini runs \"" + sw + "\", not TE4 (21.x). There is nothing to downgrade.");
+                    return;
+                }
+                int[] ok = {JOptionPane.NO_OPTION};
+                SwingUtilities.invokeAndWait(() -> ok[0] = JOptionPane.showConfirmDialog(frame,
+                        "Open TiVo's downgrade app on this Mini (" + sw + ")?\n\n"
+                        + "Only works if the Mini's host DVR runs TE3. With a TE4 host the Mini ignores the\n"
+                        + "request: it just connects to the TiVo service and stays on TE4.\n"
+                        + "With a TE3 host, expect to confirm twice: the Mini then opens TiVo's own downgrade page.\n"
+                        + "If that shows the blue dog, press \"Close app on Mini\" and then this button again.\n\n"
+                        + "Experimental: not yet tested with a TE3 host.\n"
+                        + "• All settings on the Mini are cleared and Guided Setup must be repeated.\n"
+                        + "• TiVo says it takes about an hour. Don't unplug the Mini meanwhile.\n"
+                        + "• Afterwards the Mini can't be used with a TE4 DVR.\n\n"
+                        + "Nothing changes until you confirm on the TV (thumbs-down ×3 + Select).",
+                        "Downgrade to TE3", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE));
+                if (ok[0] != JOptionPane.YES_OPTION) return;
+            } else if ("TE4".equals(Discovery.generation(sw))) {
                 int[] ok = {JOptionPane.NO_OPTION};
                 SwingUtilities.invokeAndWait(() -> ok[0] = JOptionPane.showConfirmDialog(frame,
                         "This Mini already runs " + sw + " (TE4).\nOpen the upgrade app anyway?",
@@ -398,7 +425,9 @@ public final class Main {
             // Only cosmetic: fills "Your host DVR (…)" on the app's first screen.
             String host = f.hostName;
             String url = "http://" + localIp + ":" + port + UpgradeProxy.APP_PATH
-                    + "?reason=auto&clientUiType=encore&hostUiType=hydra"
+                    // the app picks the operation from this pair: encore on hydra = Mini upgrade, the reverse = Mini downgrade
+                    + (f.downgrade ? "?reason=auto&clientUiType=hydra&hostUiType=encore"
+                                   : "?reason=auto&clientUiType=encore&hostUiType=hydra")
                     + (host.isEmpty() ? "" : "&hostName=" + enc(host))
                     + (clientName.isEmpty() ? "" : "&clientName=" + enc(clientName))
                     + "&tivo_browser_args=" + enc("--allow-softwaremap-request"
@@ -412,10 +441,19 @@ public final class Main {
                 return;
             }
             log("Sent. Within ~10 s the Mini should fetch the page (watch for its requests below) and show");
-            log("\"Upgrade Your Mini\". On the TV: Upgrade → confirm the remote → thumbs-up ×3 + Select.");
+            log(f.downgrade
+                    ? "the downgrade screen. On the TV: Downgrade → thumbs-down exactly ×3 (a 4th starts over) + Select."
+                    : "\"Upgrade Your Mini\". On the TV: Upgrade → confirm the remote → thumbs-up ×3 + Select.");
+            if (f.downgrade) {
+                log("With a TE3 host the Mini should then open TiVo's own downgrade page: confirm again there. If it shows the");
+                log("blue dog instead, press \"Close app on Mini\", then \"Downgrade to TE3\" again, and confirm on that page.");
+                log("The second confirmation is the one that should start the downgrade.");
+            }
+            log("If the TV still shows the app from an earlier launch (upgrade instead of downgrade, or the reverse), the");
+            log("Mini ignored this one: press \"Close app on Mini\", then try again.");
             log("Keep this window open until the Mini leaves the upgrade app. If nothing shows up here from the");
             log("Mini's IP, check that the PC firewall allows inbound TCP " + port + " for Java.");
-            log("To leave without upgrading: press \"Close app on Mini\" (the remote's TiVo / My Shows keys don't close it).");
+            log("To leave without changing anything: press \"Close app on Mini\" (the remote's TiVo / My Shows keys don't close it).");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (Exception e) {

@@ -33,6 +33,26 @@ java -jar tmg.jar
 On the TV: **Upgrade** → confirm the remote check → **thumbs-up ×3 + Select**. Keep tmg open until the Mini
 has left the upgrade app. You can watch the Mini's requests in the log.
 
+## Downgrade to TE3 (experimental)
+
+**Only for a TE4 Mini whose host DVR runs TE3.** **Downgrade to TE3** opens the same TiVo app in its own "Mini
+downgrade" mode (`clientUiType=hydra&hostUiType=encore`). On the TV: **Downgrade** → **thumbs-down exactly ×3 + Select**
+(a fourth thumbs-down starts the count over). The app then calls `softwareMapChangeRequest(false)`.
+
+- **With a TE4 host it does nothing.** The Mini checks its host first, and if both are on TE4 it drops the request. The
+  app doesn't say so: the Mini just connects to the TiVo service and stays on TE4. Unplugging the host doesn't help.
+- **With a TE3 host, expect to confirm twice.** The Mini doesn't act on a request from a page tmg opened. It checks its
+  host, and if that runs TE3 it should open TiVo's own downgrade page. Confirm there. That page will probably show the
+  blue dog, because the TE4 Mini's browser doesn't trust tivo.com's certificate either. If so, press **Close app on Mini**,
+  then **Downgrade to TE3** again, and confirm: the Mini should accept it this time
+  ([details](UPGRADE-DOWNGRADE.md#2-the-mini-decides)).
+- **Not yet tested with a TE3 host.** Tested on a 21.11.1 Mini with a TE4 host: the app opens and accepts the
+  confirmation, and the Mini then ignores the request as described above.
+- All settings on the Mini are cleared and Guided Setup must be repeated. TiVo says it takes about an hour; don't unplug
+  the Mini meanwhile.
+- Afterwards the Mini can't be used with a TE4 DVR.
+- tmg refuses to do this on a DVR, where a downgrade deletes all recordings.
+
 ## Debug log
 
 **Debug log** is on by default (untick it to turn it off). The log then also shows:
@@ -59,9 +79,11 @@ has left the upgrade app. You can watch the Mini's requests in the log.
 - **"Watch Video"**: TiVo has removed the tutorial video (404 on tivo.com), so it won't play. It isn't needed.
 - **"Upgrade Error" after the thumbs-up**: on one tested Mini, the app showed an error even though TiVo's server had
   already accepted the change. Do a service call (Settings › Network › Connect to the TiVo service now) and see
-  whether the update is offered.
+  whether the update is offered. [Why this happens](UPGRADE-DOWNGRADE.md#why-upgrade-error-can-appear-when-tivo-accepted-the-change).
 
 ## How it works
+
+What the upgrade and downgrade do inside the Mini: [UPGRADE-DOWNGRADE.md](UPGRADE-DOWNGRADE.md).
 
 | Step | Detail |
 |---|---|

@@ -132,7 +132,9 @@ final class UpgradeProxy {
         long t0 = System.currentTimeMillis();
         String base = APP_PATH.substring(0, APP_PATH.lastIndexOf('/') + 1);
         java.util.Deque<String> queue = new java.util.ArrayDeque<>(List.of(APP_PATH,
-                base + "res/upgrade/common/resources.res", base + "res/upgrade/mini/resources.res", "/favicon.ico"));
+                base + "res/upgrade/common/resources.res", base + "res/upgrade/mini/resources.res",
+                // the page asks for common and mini together and the last one to arrive wins: serve both from memory
+                base + "res/downgrade/common/resources.res", base + "res/downgrade/mini/resources.res", "/favicon.ico"));
         Set<String> seen = new java.util.HashSet<>(queue);
         int ok = 0, failed = 0;
         long bytes = 0;
