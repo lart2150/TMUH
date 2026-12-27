@@ -1,5 +1,5 @@
-// tmg - TiVo Mini TE3 -> TE4 upgrade helper
-// Copyright (C) 2026 the tmg contributors
+// TMUH - TiVo Mini Upgrade Helper (TE3 -> TE4 and back)
+// Copyright (C) 2026 the TMUH contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // This program is free software: you can redistribute it and/or modify it under the terms of the GNU General
@@ -8,7 +8,7 @@
 //
 // Not affiliated with, endorsed by, or supported by TiVo or Xperi.
 
-package tmg;
+package tmuh;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultComboBoxModel;
@@ -42,9 +42,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/** TiVo Mini TE3 -> TE4 upgrade helper. */
+/** TMUH, the TiVo Mini Upgrade Helper: opens TiVo's own app on a Mini to upgrade it to TE4 or downgrade it to TE3. */
 public final class Main {
-    private final JFrame frame = new JFrame("TiVo Mini Upgrade Helper (TE3 → TE4)");
+    static final String VERSION = "2.0rc1";
+
+    private final JFrame frame = new JFrame("TMUH " + VERSION + " – TiVo Mini Upgrade Helper (TE3 ↔ TE4)");
     private final DefaultComboBoxModel<Discovery.Device> devices = new DefaultComboBoxModel<>();
     private final JComboBox<Discovery.Device> deviceBox = new JComboBox<>(devices);
     private final JCheckBox showAll = new JCheckBox("Show non-Mini TiVos");
@@ -145,7 +147,7 @@ public final class Main {
         btns.add(launchBtn);
         btns.add(downgradeBtn);
         btns.add(new JLabel("   "));
-        closeBtn.setToolTipText("Leaves the upgrade app without upgrading (sends the Mini to its DVR connection screen)");
+        closeBtn.setToolTipText("Leaves TiVo's app without changing anything (sends the Mini to its DVR connection screen)");
         btns.add(closeBtn);
         form.add(btns, c);
 
@@ -188,6 +190,7 @@ public final class Main {
         frame.setLocationRelativeTo(null);
         frame.setVisible(true);
 
+        log("TMUH " + VERSION + ": upgrades a Mini to TE4, or downgrades it to TE3 (experimental; needs a TE3 host DVR).");
         log("Looking for TiVo Minis (mDNS + TiVo beacons). TE3 Minis can take up to a minute to show up.");
         log("Use \"Add by IP…\" if yours doesn't appear (the Mini's IP is under Settings › Network).");
         discovery = new Discovery(d -> SwingUtilities.invokeLater(() -> deviceSeen(d)), this::log);
@@ -451,7 +454,7 @@ public final class Main {
             }
             log("If the TV still shows the app from an earlier launch (upgrade instead of downgrade, or the reverse), the");
             log("Mini ignored this one: press \"Close app on Mini\", then try again.");
-            log("Keep this window open until the Mini leaves the upgrade app. If nothing shows up here from the");
+            log("Keep this window open until the Mini leaves TiVo's app. If nothing shows up here from the");
             log("Mini's IP, check that the PC firewall allows inbound TCP " + port + " for Java.");
             log("To leave without changing anything: press \"Close app on Mini\" (the remote's TiVo / My Shows keys don't close it).");
         } catch (InterruptedException e) {
@@ -506,7 +509,7 @@ public final class Main {
 
     private void warn(String msg) {
         log("!! " + msg.replace("\n", " "));
-        SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(frame, msg, "TiVo Mini Upgrade", JOptionPane.WARNING_MESSAGE));
+        SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(frame, msg, "TMUH", JOptionPane.WARNING_MESSAGE));
     }
 
     private void log(String s) {

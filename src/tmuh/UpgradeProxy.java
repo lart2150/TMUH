@@ -1,5 +1,5 @@
-// tmg - TiVo Mini TE3 -> TE4 upgrade helper
-// Copyright (C) 2026 the tmg contributors
+// TMUH - TiVo Mini Upgrade Helper (TE3 -> TE4 and back)
+// Copyright (C) 2026 the TMUH contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // This program is free software: you can redistribute it and/or modify it under the terms of the GNU General
@@ -8,7 +8,7 @@
 //
 // Not affiliated with, endorsed by, or supported by TiVo or Xperi.
 
-package tmg;
+package tmuh;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -221,7 +221,7 @@ final class UpgradeProxy {
                 throw new IOException("refusing to fetch " + uri.getScheme() + "://" + uri.getHost());
             HttpRequest.Builder rb = HttpRequest.newBuilder(uri).timeout(timeout)
                     .header("Accept-Encoding", "identity")
-                    .header("User-Agent", "Mozilla/5.0 (tmg TiVo Mini upgrade proxy)");
+                    .header("User-Agent", "Mozilla/5.0 (TMUH TiVo Mini upgrade proxy)");
             if (range != null) rb.header("Range", range);
             HttpResponse<T> r = client.send(rb.GET().build(), handler);
             int st = r.statusCode();
@@ -249,17 +249,17 @@ final class UpgradeProxy {
         String query = ex.getRequestURI().getRawQuery();
         try {
             if (!"GET".equals(ex.getRequestMethod()) && !"HEAD".equals(ex.getRequestMethod())
-                    && !rawPath.equals("/__tmg/log")) {
+                    && !rawPath.equals("/__tmuh/log")) {
                 send(ex, 405, "text/plain", "method not allowed".getBytes(StandardCharsets.UTF_8));
                 return;
             }
-            if (rawPath.equals("/__tmg/log")) {
+            if (rawPath.equals("/__tmuh/log")) {
                 String msg = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
                 log.accept("[page] " + msg.replaceAll("[\\r\\n]+", " ").trim());
                 send(ex, 204, "text/plain", new byte[0]);
                 return;
             }
-            if (rawPath.equals("/__tmg/debug.js")) {
+            if (rawPath.equals("/__tmuh/debug.js")) {
                 send(ex, 200, "application/javascript; charset=utf-8", DEBUG_JS.getBytes(StandardCharsets.UTF_8));
                 return;
             }
@@ -328,15 +328,15 @@ final class UpgradeProxy {
         String html = new String(body, StandardCharsets.UTF_8);
         int i = html.toLowerCase(Locale.ROOT).indexOf("<head>");
         if (i < 0) return body;
-        html = html.substring(0, i + 6) + "\n<script src=\"/__tmg/debug.js\"></script>" + html.substring(i + 6);
+        html = html.substring(0, i + 6) + "\n<script src=\"/__tmuh/debug.js\"></script>" + html.substring(i + 6);
         return html.getBytes(StandardCharsets.UTF_8);
     }
 
-    /** ES5 only (Opera 12 Presto). Reports back to /__tmg/log with async XHR posts. */
+    /** ES5 only (Opera 12 Presto). Reports back to /__tmuh/log with async XHR posts. */
     private static final String DEBUG_JS = String.join("\n",
         "(function () {",
         "  function send(level, msg) {",
-        "    try { var x = new XMLHttpRequest(); x.open('POST', '/__tmg/log', true);",
+        "    try { var x = new XMLHttpRequest(); x.open('POST', '/__tmuh/log', true);",
         "      x.setRequestHeader('Content-Type', 'text/plain'); x.send(level + ': ' + msg); } catch (e) { }",
         "  }",
         "  function fmt(a) { var o = []; for (var i = 0; i < a.length; i++) { var v = a[i];",
@@ -352,15 +352,15 @@ final class UpgradeProxy {
         "  send('info', 'browser: ' + navigator.userAgent);",
         "  // wrap the TiVo client so the upgrade call and its result are logged",
         "  function hook() {",
-        "    if (!window.tivo || !tivo.client || !tivo.client.createClient || tivo.client.__tmg) return;",
-        "    tivo.client.__tmg = true;",
+        "    if (!window.tivo || !tivo.client || !tivo.client.createClient || tivo.client.__tmuh) return;",
+        "    tivo.client.__tmuh = true;",
         "    var create = tivo.client.createClient;",
         "    tivo.client.createClient = function (cbs) {",
         "      var ready = cbs && cbs.ready, err = cbs && cbs.error, mine = {};",
         "      if (cbs) for (var k in cbs) mine[k] = cbs[k];   // keep any other callbacks the app passes",
         "      mine.ready = function (client) {",
         "          try { var gd = client.getDevice; client.getDevice = function () { var d = gd.apply(client, arguments);",
-        "            if (d && d.softwareMapChangeRequest && !d.__tmg) { d.__tmg = true; var smc = d.softwareMapChangeRequest;",
+        "            if (d && d.softwareMapChangeRequest && !d.__tmuh) { d.__tmuh = true; var smc = d.softwareMapChangeRequest;",
         "              d.softwareMapChangeRequest = function (isUpgrade, cb) { send('upgrade', 'softwareMapChangeRequest(' + isUpgrade + ') called');",
         "                return smc.call(d, isUpgrade, function (e) { send('upgrade', 'softwareMapChangeRequest result: ' + (e ? 'ERROR ' + fmt([e]) : 'success'));",
         "                  if (cb) return cb.apply(this, arguments); }); }; }",

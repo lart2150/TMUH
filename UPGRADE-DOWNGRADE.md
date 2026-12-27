@@ -1,6 +1,7 @@
 # What the upgrade and downgrade do
 
 Notes on what happens inside a TiVo Mini when it moves between TE3 (20.x, "encore") and TE4 (21.x, "hydra").
+TMUH (TiVo Mini Upgrade Helper) can open TiVo's app for either direction; see the [README](README.md) for how to use it.
 
 **Where this comes from**
 
@@ -15,7 +16,7 @@ Other models (A90, A92) weren't tested.
 
 | | Upgrade (TE3 → TE4) | Downgrade (TE4 → TE3) |
 |---|---|---|
-| Who can start it | Any launch of the app, so tmg works | Only the Mini itself, by opening the app when its host runs TE3. A request from tmg just makes it check the host |
+| Who can start it | Any launch of the app, so TMUH works | Only the Mini itself, by opening the app when its host runs TE3. A request from TMUH just makes it check the host |
 | Request to TiVo | `softwareMapChangeRequest`, `isUpgrade: true` | the same, `isUpgrade: false` |
 | Install command | `SoftwareUpgrade.tcl -sls` | `SoftwareUpgrade.tcl -sls -reset -force` |
 | Database version check | yes | skipped |
@@ -48,7 +49,7 @@ The Mini's software receives the call *(from the image)*:
   - host unreachable: starts a timer to check again *(observed)*
   - host on TE3: opens TiVo's own downgrade page *(not tested)*. From then on it accepts a downgrade request, and it
     doesn't check which copy of the page sent it. That matters because the TE4 browser can't load tivo.com directly either
-    (blue dog, *observed*), so the second confirmation probably has to come from tmg's copy *(inferred)*
+    (blue dog, *observed*), so the second confirmation probably has to come from TMUH's copy *(inferred)*
 
 Because the answer is "success" either way, the page still moves on to the service connection. **A service call after a
 downgrade request doesn't mean the downgrade was accepted.**
@@ -106,7 +107,7 @@ warning, or `/db` is in use at boot, in which case the wipe is skipped and the t
 
 ## What we saw
 
-**Upgrade with tmg:** about 10 minutes from "Upgrade in Progress" to the TE4 Home screen, about 6 of them restarting.
+**Upgrade with TMUH:** about 10 minutes from "Upgrade in Progress" to the TE4 Home screen, about 6 of them restarting.
 
 **Downgrade request with a TE4 host:** the Mini ignored it, made a normal service call and stayed on TE4.
 

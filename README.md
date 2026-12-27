@@ -1,27 +1,39 @@
-# tmg — TiVo Mini TE3 → TE4 upgrade helper
+# TMUH — TiVo Mini Upgrade Helper
 
-> **Not affiliated with TiVo or Xperi.** tmg is an independent, unofficial tool. It is not made, endorsed or
+Version 2.0rc1
+
+**TMUH moves a TiVo Mini between TE3 and TE4, in both directions**, using TiVo's own app:
+
+| | Direction | Works when | Status |
+|---|---|---|---|
+| **Upgrade** | TE3 (20.x) → TE4 (21.x) | The Mini runs TE3 | Tested |
+| **Downgrade** | TE4 (21.x) → TE3 (20.x) | The Mini runs TE4 **and its host DVR runs TE3** | Experimental, not yet tested with a TE3 host. Clears all settings on the Mini |
+
+> **Not affiliated with TiVo or Xperi.** TMUH is an independent, unofficial tool. It is not made, endorsed or
 > supported by TiVo Inc., Xperi Inc. or any of their affiliates. "TiVo" and "TiVo Mini" are trademarks of their
 > respective owners, used here only to describe the devices the tool works with. Use it at your own risk.
+
+## Why it's needed
 
 A TE3 Mini (software 20.x) that tries TiVo's official "Experience 4 Upgrade App" shows the **blue dog**
 ("Please check your internet connection"). The app is still online, but the Mini's built-in browser
 (Opera 12.51, 2012 certificate store) doesn't trust www.tivo.com's current certificate (Sectigo R46 root),
-so it never loads.
+so it never loads. The TE4 browser can't open www.tivo.com either, so a downgrade has the same problem.
 
-tmg runs a small web server on your PC. The server fetches TiVo's real upgrade app over HTTPS and hands it to the
-Mini over plain HTTP. tmg then tells the Mini to open it. The upgrade itself is TiVo's own flow: the app's
-"Upgrade" button asks TiVo's servers to move the Mini to the TE4 software map, and the Mini then makes a service call.
+TMUH runs a small web server on your PC. The server fetches TiVo's real upgrade app over HTTPS and hands it to the
+Mini over plain HTTP. TMUH then tells the Mini to open it. The change itself is TiVo's own flow: the app's
+"Upgrade" or "Downgrade" button makes the Mini ask TiVo's servers to move it to the TE4 or TE3 software map. The Mini
+then makes a service call. For a downgrade, the Mini checks its host DVR first.
 
-## Use
+## Upgrade to TE4
 
 Needs Java 11 or newer (`java -version`).
 
 ```
-java -jar tmg.jar
+java -jar tmuh.jar
 ```
 
-1. **TiVo Mini**: tmg lists the Minis it finds, with their software version and `[TE3]`/`[TE4]`.
+1. **TiVo Mini**: TMUH lists the Minis it finds, with their software version and `[TE3]`/`[TE4]`.
    TE4 boxes answer mDNS right away. TE3 Minis announce themselves about once a minute, so give it up to a minute.
    If yours doesn't appear, use **Add by IP…** (the IP is on the Mini under Settings › Network).
 2. **Media Access Key**: the MAK of the TiVo account the Mini belongs to. Any DVR on that account shows it under
@@ -30,18 +42,20 @@ java -jar tmg.jar
 4. **Check Mini** (optional) logs in with the MAK and shows the Mini's exact software version.
    **Open upgrade app on Mini** starts the web server, presses the TiVo button, and opens the app on the TV.
 
-On the TV: **Upgrade** → confirm the remote check → **thumbs-up ×3 + Select**. Keep tmg open until the Mini
-has left the upgrade app. You can watch the Mini's requests in the log.
+On the TV: **Upgrade** → confirm the remote check → **thumbs-up ×3 + Select**. Keep TMUH open until the Mini
+has left the app. You can watch the Mini's requests in the log.
 
 ## Downgrade to TE3 (experimental)
 
-**Only for a TE4 Mini whose host DVR runs TE3.** **Downgrade to TE3** opens the same TiVo app in its own "Mini
+Fill in the form as for an upgrade (steps 1–3), then press **Downgrade to TE3 (experimental)**.
+
+**Only for a TE4 Mini whose host DVR runs TE3.** The button opens the same TiVo app in its own "Mini
 downgrade" mode (`clientUiType=hydra&hostUiType=encore`). On the TV: **Downgrade** → **thumbs-down exactly ×3 + Select**
 (a fourth thumbs-down starts the count over). The app then calls `softwareMapChangeRequest(false)`.
 
 - **With a TE4 host it does nothing.** The Mini checks its host first, and if both are on TE4 it drops the request. The
   app doesn't say so: the Mini just connects to the TiVo service and stays on TE4. Unplugging the host doesn't help.
-- **With a TE3 host, expect to confirm twice.** The Mini doesn't act on a request from a page tmg opened. It checks its
+- **With a TE3 host, expect to confirm twice.** The Mini doesn't act on a request from a page TMUH opened. It checks its
   host, and if that runs TE3 it should open TiVo's own downgrade page. Confirm there. That page will probably show the
   blue dog, because the TE4 Mini's browser doesn't trust tivo.com's certificate either. If so, press **Close app on Mini**,
   then **Downgrade to TE3** again, and confirm: the Mini should accept it this time
@@ -51,7 +65,7 @@ downgrade" mode (`clientUiType=hydra&hostUiType=encore`). On the TV: **Downgrade
 - All settings on the Mini are cleared and Guided Setup must be repeated. TiVo says it takes about an hour; don't unplug
   the Mini meanwhile.
 - Afterwards the Mini can't be used with a TE4 DVR.
-- tmg refuses to do this on a DVR, where a downgrade deletes all recordings.
+- TMUH refuses to do this on a DVR, where a downgrade deletes all recordings.
 
 ## Debug log
 
@@ -101,11 +115,11 @@ build.cmd        (Windows)
 sh build.sh      (macOS / Linux / Git Bash)
 ```
 
-Plain JDK only (javac + jar), no dependencies. Output: `tmg.jar`.
+Plain JDK only (javac + jar), no dependencies. Output: `tmuh.jar`.
 
 ## License
 
-Copyright (C) 2026 the tmg contributors.
+Copyright (C) 2026 the TMUH contributors.
 
 This program is free software: you can redistribute it and/or modify it under the terms of the
 GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or
@@ -113,5 +127,5 @@ GNU General Public License as published by the Free Software Foundation, either 
 WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 See [LICENSE](LICENSE) for the full text.
 
-tmg doesn't contain or redistribute any TiVo software or web content. The upgrade app is fetched from
+TMUH doesn't contain or redistribute any TiVo software or web content. The upgrade app is fetched from
 tivo.com at run time and passed through to your own Mini.

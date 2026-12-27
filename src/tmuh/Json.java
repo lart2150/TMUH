@@ -1,5 +1,5 @@
-// tmg - TiVo Mini TE3 -> TE4 upgrade helper
-// Copyright (C) 2026 the tmg contributors
+// TMUH - TiVo Mini Upgrade Helper (TE3 -> TE4 and back)
+// Copyright (C) 2026 the TMUH contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // This program is free software: you can redistribute it and/or modify it under the terms of the GNU General
@@ -8,7 +8,7 @@
 //
 // Not affiliated with, endorsed by, or supported by TiVo or Xperi.
 
-package tmg;
+package tmuh;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
